@@ -43,24 +43,35 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("POST /weather", func(w http.ResponseWriter, r *http.Request) {
-		body := readBody(r)
-		store.Add(buildLog(r, body))
-		writeText(w, http.StatusOK, "Погода ясная. Температура +22°C.")
+	mux.HandleFunc("/weather", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost:
+			body := readBody(r)
+			store.Add(buildLog(r, body))
+			writeText(w, http.StatusOK, "Погода ясная. Температура +22°C.")
+		case http.MethodGet:
+			store.Add(buildLog(r, ""))
+			writeText(w, http.StatusOK, "Погода ясная. Температура +22°C.")
+		default:
+			http.NotFound(w, r)
+		}
 	})
 
-	mux.HandleFunc("GET /weather", func(w http.ResponseWriter, r *http.Request) {
-		store.Add(buildLog(r, ""))
-		writeText(w, http.StatusOK, "Погода ясная. Температура +22°C.")
-	})
-
-	mux.HandleFunc("POST /apartments/search", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/apartments/search", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
 		body := readBody(r)
 		store.Add(buildLog(r, body))
 		writeText(w, http.StatusOK, "Найдено 5 вариантов. Это мок-ответ.")
 	})
 
-	mux.HandleFunc("GET /requests", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/requests", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
 		store.Add(buildLog(r, ""))
 		writeJSON(w, http.StatusOK, store.All())
 	})
@@ -75,9 +86,9 @@ func main() {
 func buildLog(r *http.Request, body string) RequestLog {
 	return RequestLog{
 		Time:    time.Now().UTC(),
-		Method: r.Method,
-		Path:   r.URL.Path,
-		Query:  cloneMap(r.URL.Query()),
+		Method:  r.Method,
+		Path:    r.URL.Path,
+		Query:   cloneMap(r.URL.Query()),
 		Headers: cloneMap(r.Header),
 		Body:    body,
 	}
